@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kompres PDF Sesuai Target Ukuran</title>
+<meta name="description" content="Kompres PDF ke ukuran yang Anda tentukan (KB/MB). Diproses langsung di browser, file tidak diunggah ke server.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230f766e'/><path d='M10 8h9l5 5v11H10z' fill='white'/><path d='M13 19l3 3 3-3M16 14v8' stroke='%230f766e' stroke-width='2' fill='none'/></svg>">
+<style>
+  :root {
+    --bg: #f4f6f5; --kartu: #ffffff; --teks: #17201d; --redup: #5b6b65;
+    --garis: #dde4e1; --utama: #0f766e; --utama-tua: #0b5c56; --utama-muda: #e3f2ef;
+    --ok: #15803d; --ok-muda: #e6f4ea; --peringatan: #b45309; --peringatan-muda: #fdf1e2;
+    --gagal: #b91c1c; --gagal-muda: #fdeaea; --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--teks);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 18px 48px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--redup); margin: 0 0 24px; }
+  .kartu {
+    background: var(--kartu); border: 1px solid var(--garis); border-radius: var(--radius);
+    padding: 20px; margin-bottom: 16px;
+  }
+  .langkah { font-size: .8rem; font-weight: 700; color: var(--utama); text-transform: uppercase;
+    letter-spacing: .06em; margin: 0 0 10px; }
+
+  /* Area seret & lepas */
+  #zona {
+    border: 2px dashed #b9c7c2; border-radius: var(--radius); padding: 28px 16px;
+    text-align: center; cursor: pointer; transition: background .15s, border-color .15s;
+  }
+  #zona:hover, #zona.aktif { background: var(--utama-muda); border-color: var(--utama); }
+  #zona strong { display: block; font-size: 1.05rem; }
+  #zona span { color: var(--redup); font-size: .92rem; }
+  #pilihFile { display: none; }
+
+  /* Target ukuran */
+  .baris-target { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+  .baris-target input, .baris-target select {
+    font: inherit; padding: 10px 12px; border: 1px solid var(--garis); border-radius: 8px;
+    background: #fff; color: var(--teks);
+  }
+  .baris-target input { width: 130px; font-size: 1.1rem; font-weight: 600; }
+  .cepat { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .cepat button {
+    font: inherit; font-size: .88rem; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--garis); background: #fff; color: var(--teks);
+  }
+  .cepat button:hover { border-color: var(--utama); color: var(--utama); }
+  .petunjuk { color: var(--redup); font-size: .88rem; margin: 8px 0 0; }
+
+  .tombol {
+    font: inherit; font-weight: 600; border: 0; border-radius: 8px; cursor: pointer;
+    padding: 12px 22px; background: var(--utama); color: #fff;
+  }
+  .tombol:hover { background: var(--utama-tua); }
+  .tombol:disabled { background: #9fb3ae; cursor: not-allowed; }
+  .tombol.sekunder { background: #fff; color: var(--teks); border: 1px solid var(--garis); }
+  .aksi { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  #statusMesin { color: var(--redup); font-size: .88rem; }
+
+  /* Daftar file */
+  #daftar { list-style: none; margin: 0; padding: 0; }
+  .file { border: 1px solid var(--garis); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: #fff; }
+  .file-atas { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .file-nama { font-weight: 600; word-break: break-all; }
+  .file-info { color: var(--redup); font-size: .88rem; }
+  .hapus { border: 0; background: none; color: var(--redup); cursor: pointer; font-size: 1.2rem; line-height: 1; }
+  .hapus:hover { color: var(--gagal); }
+  .lencana { display: inline-block; font-size: .8rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; margin-top: 6px; }
+  .lencana.ok { background: var(--ok-muda); color: var(--ok); }
+  .lencana.warn { background: var(--peringatan-muda); color: var(--peringatan); }
+  .lencana.gagal { background: var(--gagal-muda); color: var(--gagal); }
+  .lencana.proses { background: var(--utama-muda); color: var(--utama); }
+  .file-bawah { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .unduh { font-size: .92rem; padding: 7px 14px; text-decoration: none; display: inline-block; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; color: var(--redup); font-size: .85rem; }
+  pre.log { background: #f7f9f8; border-radius: 8px; padding: 8px 10px; margin: 6px 0 0;
+    font-size: .8rem; max-height: 180px; overflow: auto; white-space: pre-wrap; }
+  .catatan { font-size: .88rem; color: var(--peringatan); margin: 6px 0 0; }
+  .kosong { color: var(--redup); font-size: .92rem; margin: 0; }
+
+  .privasi { display: flex; gap: 10px; align-items: flex-start; font-size: .9rem; color: var(--redup); }
+  .privasi svg { flex: none; margin-top: 2px; }
+  footer { color: var(--redup); font-size: .82rem; text-align: center; margin-top: 28px; }
+  footer a { color: var(--utama); }
+  @keyframes putar { to { transform: rotate(360deg); } }
+  .putar { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor;
+    border-right-color: transparent; border-radius: 50%; animation: putar .8s linear infinite; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Kompres PDF Sesuai Target Ukuran</h1>
+  <p class="sub">Tentukan batas ukuran (KB/MB), lalu PDF diperkecil sampai muat dengan kualitas setinggi mungkin.</p>
+
+  <section class="kartu">
+    <p class="langkah">1. Pilih file PDF</p>
+    <div id="zona" tabindex="0" role="button" aria-label="Pilih file PDF">
+      <strong>Seret &amp; lepas PDF di sini</strong>
+      <span>atau klik untuk memilih (boleh banyak file sekaligus)</span>
+    </div>
+    <input type="file" id="pilihFile" accept="application/pdf,.pdf" multiple>
+    <ul id="daftar" style="margin-top:14px"></ul>
+    <p class="kosong" id="kosong">Belum ada file.</p>
+  </section>
+
+  <section class="kartu">
+    <p class="langkah">2. Target ukuran maksimal tiap file</p>
+    <div class="baris-target">
+      <input type="number" id="angka" min="1" step="any" value="500" inputmode="decimal" aria-label="Angka target ukuran">
+      <select id="satuan" aria-label="Satuan">
+        <option value="KB" selected>KB</option>
+        <option value="MB">MB</option>
+      </select>
+    </div>
+    <div class="cepat" id="cepat">
+      <button type="button" data-v="200" data-s="KB">200 KB</button>
+      <button type="button" data-v="500" data-s="KB">500 KB</button>
+      <button type="button" data-v="1" data-s="MB">1 MB</button>
+      <button type="button" data-v="2" data-s="MB">2 MB</button>
+      <button type="button" data-v="5" data-s="MB">5 MB</button>
+    </div>
+    <p class="petunjuk">1 MB = 1024 KB. Contoh: batas unggah 2 MB → isi 2 MB.</p>
+  </section>
+
+  <section class="kartu">
+    <div class="aksi">
+      <button class="tombol" id="mulai" disabled>Kompres sekarang</button>
+      <button class="tombol sekunder" id="batal" hidden>Batalkan</button>
+      <span id="statusMesin"><span class="putar"></span> Menyiapkan mesin PDF…</span>
+    </div>
+  </section>
+
+  <section class="kartu privasi">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    <div>File <b>tidak diunggah ke server mana pun</b>. Semua proses berjalan di perangkat Anda sendiri, jadi aman untuk dokumen pribadi. Kecepatan tergantung kemampuan perangkat; PDF hasil scan yang besar bisa butuh waktu beberapa puluh detik.</div>
+  </section>
+
+  <footer>
+    Dibuat dengan <a href="https://mupdf.com/" target="_blank" rel="noopener">MuPDF</a> (lisensi AGPL) ·
+    <a id="linkSumber" href="https://github.com/" target="_blank" rel="noopener">Kode sumber</a>
+  </footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
